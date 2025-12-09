@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Projects - CityU BOM System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    
+    <style>
+        body {
+            /* 延续 Login 页面的渐变背景 */
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            padding-bottom: 2rem;
+        }
+
+        /* 顶部导航栏 - 毛玻璃效果 */
+        .navbar {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 2rem;
+        }
+
+        .navbar-brand {
+            font-weight: 700;
+            color: #4a4a4a;
+        }
+
+        /* 项目卡片样式 */
+        .project-card {
+            border: none;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.95);
+            transition: transform 0.2s, box-shadow 0.2s;
+            cursor: pointer;
+            height: 100%; /* 等高 */
+        }
+
+        .project-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+        }
+
+        .card-header-custom {
+            background: transparent;
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+            padding: 1rem 1.25rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .status-badge {
+            font-size: 0.75rem;
+            padding: 0.35em 0.65em;
+            border-radius: 20px;
+        }
+
+        .project-id {
+            font-size: 0.85rem;
+            color: #6c757d;
+            font-family: monospace;
+        }
+
+        .add-btn {
+            background-color: white;
+            color: #6f42c1;
+            border: none;
+            font-weight: 600;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .add-btn:hover {
+            background-color: #f8f9fa;
+            color: #5a32a3;
+        }
+
+        /* 加载动画容器 */
+        #loadingState {
+            color: white;
+            text-align: center;
+            margin-top: 5rem;
+        }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar navbar-expand-lg fixed-top">
+        <div class="container">
+            <a class="navbar-brand" href="#">
+                <i class="bi bi-box-seam-fill text-primary me-2"></i>BOM System
+            </a>
+            
+            <div class="d-flex align-items-center">
+                <div class="me-3 d-none d-md-block text-secondary">
+                    <i class="bi bi-person-circle me-1"></i>
+                    <span id="navUsername">User</span>
+                </div>
+                <button onclick="logout()" class="btn btn-outline-danger btn-sm">
+                    <i class="bi bi-box-arrow-right"></i> Logout
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container" style="margin-top: 5rem;">
+        
+        <div class="d-flex justify-content-between align-items-center mb-4 text-white">
+            <div>
+                <h2 class="fw-bold mb-0">My Projects</h2>
+                <small class="opacity-75">Manage your contracts and BOMs</small>
+            </div>
+            <button class="btn add-btn px-4 py-2 rounded-pill" data-bs-toggle="modal" data-bs-target="#createProjectModal">
+                <i class="bi bi-plus-lg me-1"></i> New Project
+            </button>
+        </div>
+
+        <div id="loadingState">
+            <div class="spinner-border text-light" role="status"></div>
+            <p class="mt-2">Loading projects...</p>
+        </div>
+
+        <div id="errorAlert" class="alert alert-danger d-none" role="alert"></div>
+
+        <div id="projectsContainer" class="row g-4">
+            </div>
+
+        <div id="emptyState" class="text-center text-white d-none mt-5">
+            <i class="bi bi-folder2-open display-1 opacity-50"></i>
+            <p class="mt-3 fs-5">No projects found.</p>
+            <p class="opacity-75">Click "New Project" to start.</p>
+        </div>
+    </div>
+
+    <div class="modal fade" id="createProjectModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Create New Project</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="createProjectForm">
+                        <div class="mb-3">
+                            <label class="form-label">Contract No. (Project ID)</label>
+                            <input type="text" class="form-control" id="newProjectId" placeholder="e.g. HT-2023-001" required>
+                            <div class="form-text">This will be the unique identifier.</div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Project Name</label>
+                            <input type="text" class="form-control" id="newProjectName" placeholder="e.g. City Power Station Upgrade" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Status</label>
+                            <select class="form-select" id="newProjectStatus">
+                                <option value="active" selected>Active</option>
+                                <option value="completed">Completed</option>
+                                <option value="cancelled">Cancelled</option>
+                            </select>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" onclick="submitCreateProject()">Create</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        const API_BASE_URL = 'http://127.0.0.1:5000/api';
+        
+        // 1. 页面加载时的初始化检查
+        document.addEventListener('DOMContentLoaded', () => {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                window.location.href = 'login.html';
+                return;
+            }
+
+            // 设置导航栏用户名
+            const userInfo = JSON.parse(localStorage.getItem('user_info') || '{}');
+            if (userInfo.name || userInfo.user_id) {
+                document.getElementById('navUsername').textContent = userInfo.name || userInfo.user_id;
+            }
+
+            fetchProjects();
+        });
+
+        // 2. 获取项目列表
+        async function fetchProjects() {
+            const token = localStorage.getItem('access_token');
+            const container = document.getElementById('projectsContainer');
+            const loading = document.getElementById('loadingState');
+            const empty = document.getElementById('emptyState');
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/projects?page=1&page_size=100`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (response.status === 401) {
+                    logout(); // Token 过期
+                    return;
+                }
+
+                const data = await response.json();
+
+                loading.classList.add('d-none'); // 隐藏 Loading
+
+                if (data.success && data.data.items && data.data.items.length > 0) {
+                    renderProjects(data.data.items);
+                    container.classList.remove('d-none');
+                    empty.classList.add('d-none');
+                } else {
+                    container.classList.add('d-none');
+                    empty.classList.remove('d-none');
+                }
+
+            } catch (error) {
+                console.error('Error fetching projects:', error);
+                loading.classList.add('d-none');
+                showAlert('Failed to load projects. Check console.');
+            }
+        }
+
+        // 3. 渲染项目卡片
+        function renderProjects(projects) {
+            const container = document.getElementById('projectsContainer');
+            container.innerHTML = '';
+
+            projects.forEach(project => {
+                // 根据状态设置颜色
+                let badgeClass = 'bg-primary';
+                if (project.status === 'completed') badgeClass = 'bg-success';
+                if (project.status === 'cancelled') badgeClass = 'bg-secondary';
+
+                // 格式化日期
+                const dateStr = new Date(project.created_at).toLocaleDateString();
+
+                const cardHtml = `
+                    <div class="col-md-6 col-lg-4">
+                        <div class="card project-card h-100" onclick="goToProjectDetail('${project.project_id}')">
+                            <div class="card-header-custom">
+                                <span class="badge ${badgeClass} status-badge">${project.status.toUpperCase()}</span>
+                                <small class="text-muted"><i class="bi bi-calendar3 me-1"></i>${dateStr}</small>
+                            </div>
+                            <div class="card-body">
+                                <h5 class="card-title fw-bold text-dark mb-1">${project.project_name}</h5>
+                                <p class="project-id mb-3"><i class="bi bi-hash"></i> ${project.project_id}</p>
+                                <p class="card-text text-secondary small">
+                                    Click to manage BOM materials, export reports, and view summary.
+                                </p>
+                            </div>
+                            <div class="card-footer bg-transparent border-0 pt-0 pb-3">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="text-primary small fw-bold">Manage BOM <i class="bi bi-arrow-right"></i></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += cardHtml;
+            });
+        }
+
+        // 4. 新建项目逻辑
+        async function submitCreateProject() {
+            const token = localStorage.getItem('access_token');
+            const projectId = document.getElementById('newProjectId').value;
+            const projectName = document.getElementById('newProjectName').value;
+            const status = document.getElementById('newProjectStatus').value;
+
+            if(!projectId || !projectName) {
+                alert("Please fill in all required fields.");
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/projects`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        project_id: projectId,
+                        project_name: projectName,
+                        status: status
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // 关闭 Modal
+                    const modalEl = document.getElementById('createProjectModal');
+                    const modal = bootstrap.Modal.getInstance(modalEl);
+                    modal.hide();
+                    
+                    // 清空表单
+                    document.getElementById('createProjectForm').reset();
+                    
+                    // 刷新列表
+                    fetchProjects();
+                } else {
+                    alert('Error: ' + (data.message || 'Create failed'));
+                }
+            } catch (error) {
+                console.error('Create Error:', error);
+                alert('Network error.');
+            }
+        }
+
+        // 5. 跳转与退出
+        function goToProjectDetail(projectId) {
+            // 将 Project ID 存入 Session 或 URL 参数，传递给下一个页面
+            // 这里我们用 URL 参数的方式
+            window.location.href = `project_bom.html?id=${projectId}`;
+        }
+
+        function logout() {
+            localStorage.removeItem('access_token');
+            localStorage.removeItem('user_info');
+            window.location.href = 'login.html';
+        }
+
+        function showAlert(msg) {
+            const alertBox = document.getElementById('errorAlert');
+            alertBox.textContent = msg;
+            alertBox.classList.remove('d-none');
+        }
+    </script>
+</body>
+</html>

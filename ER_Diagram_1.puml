@@ -1,0 +1,114 @@
+@startuml MaterialManagementERD_Temp
+
+skinparam linetype ortho
+
+entity "项目表" as Projects {
+  + project_id: TEXT <<Primary Key>>
+  --
+  project_name: VARCHAR(200)
+  status: ENUM('active', 'completed', 'cancelled')
+  start_date: DATE
+  end_date: DATE
+  description: TEXT
+  created_by: TEXT <<Foreign Key>>
+}
+
+entity "项目成员" as Project_Members {
+  + project_id: TEXT <<Primary Key, Foreign Key>>
+  + user_id: TEXT <<Primary Key, Foreign Key>>
+  --
+  role: ENUM('manager', 'member', 'viewer')
+  permissions: JSON
+}
+
+entity "项目原材料" as Project_materials {
+    + project_material_id: INTEGER <<Primary Key>> <<Auto Increment>>
+    --
+    material_code: TEXT <<Primary Key>>
+    name: TEXT <<Primary Key>>
+    project_id: TEXT <<Foreign Key>>
+    notes: TEXT
+    workshop_group: INT <<Foreign Key>> <<The 1-st level category of the material_code>>
+    <<Unique Index>> unique_project_material (project_id, material_id)
+}
+
+entity "车间" as Workshop {
+    + workshop_group: INT <<Primary Key>>
+    --
+    workshop_name: TEXT
+    manager: TEXT <<Foreign Key>>
+}
+
+entity "车间员工" as Workshop_members {
+  + workshop_group: INT <<Primary Key, Foreign Key>>
+  + user_id: TEXT <<Primary Key, Foreign Key>>
+  --
+  role: ENUM('manager', 'member', 'viewer')
+}
+
+entity "原材料总表" as Materials {
+  + material_id: INTEGER <<Primary Key>> <<Auto Increment>>
+  --
+  material_code: TEXT
+  name: TEXT
+  specification: TEXT
+  unit: TEXT
+  total_quantity: INT <<Calculated and stored>>
+  notes: TEXT
+  workshop_group: INT <<Foreign Key>> <<The 1-st level category of the material_code>>
+  manufacturer: TEXT
+  technical_parameters: JSON
+  last_updated: TIMESTAMP
+  <<Unique Index>> material_unique (material_code, name, specification)
+}
+
+entity "用户" as User {
+    + user_id: TEXT <<Primary Key>>
+    --
+    name: TEXT
+    password: TEXT
+    info: TEXT
+    system_authorization: ENUM ('admin', 'user')
+    
+}
+
+
+entity "物料分类" as MaterialCategories {
+  + category_id: INTEGER <<Primary Key>> <<Auto Increment>>
+  --
+  category_code: TEXT <<Unique Index>>
+  category_name: TEXT
+  level: INT <<1-6层>>
+  workshop_group: INT <<Foreign Key>> <<第一层分类对应车间>>
+  parent_id: INTEGER <<Foreign Key>> <<NULL for root>>
+  full_path: TEXT 
+  is_leaf: BOOLEAN <<是否叶子节点>>
+  description: TEXT
+}
+
+
+entity "项目成品" as Project_products {
+    + product_code: TEXT <<Primary Key>>
+    + project_id: TEXT <<Primary Key, Foreign Key>>
+    --
+    name: TEXT
+    specification: TEXT
+    unit: TEXT
+    quantity: INT
+    notes: TEXT
+}
+
+Materials }|--|| Workshop : "belongs_to"
+Projects ||--o{ Project_materials : "requires"
+Projects ||--|| Project_products : "results"
+Materials ||--o{ Project_materials : "used_in"
+Workshop ||--o{ Workshop_members : "has_employees"
+User ||--o{ Workshop_members : "works_in"
+Projects ||--o{ Project_Members : "has_members"
+User ||--o{ Project_Members : "participates_in"
+MaterialCategories }|--|| Workshop : "第一层分类属于"
+MaterialCategories ||--o{ MaterialCategories : "父子关系"
+Materials }|--|| MaterialCategories : "属于叶子分类"
+Materials }|--|| Workshop : "属于车间"
+
+@enduml

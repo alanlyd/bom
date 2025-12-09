@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Material Summary - CityU BOM System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    
+    <style>
+        body {
+            background-color: #f8f9fa;
+            height: 100vh;
+            overflow: hidden; /* 防止整个页面滚动，只让内部区域滚动 */
+            display: flex;
+            flex-direction: column;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        /* 顶部导航 */
+        .navbar {
+            background: white;
+            border-bottom: 1px solid #dee2e6;
+            flex-shrink: 0;
+            z-index: 1000;
+        }
+
+        /* 主布局容器 */
+        .layout-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* 左侧边栏 (分类树) */
+        .sidebar {
+            width: 280px;
+            background: white;
+            border-right: 1px solid #dee2e6;
+            display: flex;
+            flex-direction: column;
+            transition: all 0.3s;
+        }
+
+        .sidebar-header {
+            padding: 1rem;
+            border-bottom: 1px solid #eee;
+            background: #fdfdfd;
+        }
+
+        .tree-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+        }
+
+        /* 简单的树节点样式 */
+        .tree-node {
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 4px;
+            margin-bottom: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: 0.9rem;
+            color: #555;
+        }
+        
+        .tree-node:hover { background-color: #f1f3f5; }
+        .tree-node.active { background-color: #e7f1ff; color: #0d6efd; font-weight: 600; }
+        .tree-indent { margin-left: 1.2rem; border-left: 1px dashed #ccc; padding-left: 0.5rem; }
+
+        /* 右侧内容区 */
+        .main-content {
+            flex: 1;
+            padding: 1.5rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 数据卡片 */
+        .data-card {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+            border: 1px solid #e9ecef;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .data-header {
+            padding: 1rem;
+            border-bottom: 1px solid #e9ecef;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .table-responsive {
+            flex: 1; /* 让表格占满剩余空间 */
+        }
+
+        /* 表格样式 */
+        .table thead th {
+            background-color: #f8f9fa;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar navbar-expand-lg navbar-light px-4">
+        <a class="navbar-brand fw-bold text-primary" href="projects.html">
+            <i class="bi bi-box-seam me-2"></i>BOM System
+        </a>
+        <div class="collapse navbar-collapse">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <li class="nav-item">
+                    <a class="nav-link" href="projects.html">Projects</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link active fw-bold" href="#">Global Materials (Total)</a>
+                </li>
+            </ul>
+            <div class="d-flex align-items-center">
+                <span class="text-secondary me-3 small" id="currentUser">User</span>
+                <a href="login.html" class="btn btn-outline-danger btn-sm">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="layout-container">
+        
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-diagram-3 me-2"></i>Categories</h6>
+            </div>
+            <div class="tree-container" id="categoryTree">
+                <div class="text-center mt-4 text-muted small">
+                    <div class="spinner-border spinner-border-sm mb-2" role="status"></div>
+                    <br>Loading Tree...
+                </div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            
+            <div class="row mb-3 g-2">
+                <div class="col-md-6">
+                    <h5 class="fw-bold mb-0 text-dark" id="currentCategoryTitle">All Materials</h5>
+                    <small class="text-muted">Viewing global inventory summary</small>
+                </div>
+                <div class="col-md-6 d-flex justify-content-end gap-2">
+                    <div class="input-group" style="max-width: 300px;">
+                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                        <input type="text" class="form-control" id="searchInput" placeholder="Search code, name...">
+                    </div>
+                    <button class="btn btn-primary" onclick="refreshTable()">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="data-card">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th width="20%">Material Code</th>
+                                <th width="25%">Name</th>
+                                <th width="25%">Specification</th>
+                                <th width="10%">Unit</th>
+                                <th width="10%" class="text-end text-primary">Total Qty</th>
+                                <th width="10%">Workshop</th>
+                            </tr>
+                        </thead>
+                        <tbody id="materialTableBody">
+                            </tbody>
+                    </table>
+                </div>
+                <div class="p-3 border-top d-flex justify-content-between align-items-center bg-light">
+                    <span class="small text-muted" id="pageInfo">Showing 0-0 of 0</span>
+                    <nav>
+                        <ul class="pagination pagination-sm mb-0 justify-content-end" id="pagination"></ul>
+                    </nav>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        const API_BASE_URL = 'http://127.0.0.1:5000/api';
+        
+        // 状态管理
+        let currentCategoryCode = '';
+        let currentPage = 1;
+        let currentKeyword = '';
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            // Mock Login Bypass (如果之前用了Bypass，这里也要读那个假token)
+            const token = localStorage.getItem('access_token');
+            if (!token) { 
+                // window.location.href = 'login.html'; // 暂时注释掉，方便您直接预览
+            }
+            
+            const user = JSON.parse(localStorage.getItem('user_info') || '{}');
+            if(user.name) document.getElementById('currentUser').innerText = user.name;
+
+            loadCategoryTree();
+            loadMaterialTable();
+
+            // 搜索防抖
+            let timeout = null;
+            document.getElementById('searchInput').addEventListener('input', (e) => {
+                clearTimeout(timeout);
+                timeout = setTimeout(() => {
+                    currentKeyword = e.target.value;
+                    currentPage = 1;
+                    loadMaterialTable();
+                }, 500);
+            });
+        });
+
+        // 1. 加载分类树
+        async function loadCategoryTree() {
+            const treeContainer = document.getElementById('categoryTree');
+            try {
+                // 如果后端支持 ?tree=true 返回树形结构最好
+                // 如果后端只返回扁平列表，我们需要前端组装
+                const res = await fetch(`${API_BASE_URL}/categories?page_size=1000`, {
+                   headers: { 'Authorization': `Bearer ${localStorage.getItem('access_token')}` }
+                });
+                const data = await res.json();
+                
+                if(data.success) {
+                    const categories = data.data.items || [];
+                    treeContainer.innerHTML = '';
+                    
+                    // 添加 "All Categories" 根节点
+                    const rootDiv = document.createElement('div');
+                    rootDiv.className = 'tree-node active fw-bold';
+                    rootDiv.innerText = 'All Categories';
+                    rootDiv.onclick = () => selectCategory('', rootDiv, 'All Materials');
+                    treeContainer.appendChild(rootDiv);
+
+                    // 简单渲染 (这里假设只渲染前两级，或者简单列表，因为不知道后端具体返回结构)
+                    // 实际中您可能需要根据 level 字段做递归渲染
+                    // 这里做一个简单的按 level 缩进的渲染演示
+                    categories.sort((a,b) => (a.category_code || '').localeCompare(b.category_code));
+
+                    categories.forEach(cat => {
+                        const div = document.createElement('div');
+                        div.className = 'tree-node';
+                        // 根据 level 缩进
+                        const indent = (cat.level - 1) * 15; 
+                        div.style.paddingLeft = `${indent + 8}px`; 
+                        
+                        div.innerHTML = `<i class="bi bi-folder2 text-warning me-1"></i> ${cat.category_name} <span class="text-muted small">(${cat.category_code})</span>`;
+                        
+                        div.onclick = (e) => {
+                            // 移除其他 active
+                            document.querySelectorAll('.tree-node').forEach(n => n.classList.remove('active'));
+                            div.classList.add('active');
+                            selectCategory(cat.category_code, div, cat.category_name);
+                        };
+                        treeContainer.appendChild(div);
+                    });
+
+                } else {
+                    treeContainer.innerHTML = '<div class="text-danger p-2">Failed to load tree</div>';
+                }
+            } catch (e) {
+                console.error(e);
+                // Mock 数据演示 (如果后端没通)
+                treeContainer.innerHTML = `
+                    <div class="tree-node active" onclick="selectCategory('', this, 'All Materials')">All Materials</div>
+                    <div class="tree-node" style="padding-left: 20px" onclick="selectCategory('1.0', this, 'Raw Materials')"><i class="bi bi-folder2 text-warning"></i> Raw Materials</div>
+                    <div class="tree-node" style="padding-left: 35px" onclick="selectCategory('1.01', this, 'Primary Components')">Primary Components</div>
+                    <div class="tree-node" style="padding-left: 50px" onclick="selectCategory('1.01.01', this, '24kV')">24kV</div>
+                `;
+            }
+        }
+
+        // 2. 选择分类
+        function refreshTable() {
+            loadMaterialTable();
+        }
+
+        function selectCategory(code, element, name) {
+            currentCategoryCode = code;
+            document.getElementById('currentCategoryTitle').innerText = name;
+            currentPage = 1;
+            loadMaterialTable();
+        }
+
+        // 3. 加载右侧表格
+        async function loadMaterialTable() {
+            const tbody = document.getElementById('materialTableBody');
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center py-5"><div class="spinner-border text-primary"></div></td></tr>';
+
+            try {
+                // 构建 URL 参数
+                let url = `${API_BASE_URL}/materials?page=${currentPage}&page_size=15`;
+                if(currentCategoryCode) url += `&category_code=${currentCategoryCode}`; // 关键：后端要支持这个前缀筛选
+                if(currentKeyword) url += `&keyword=${currentKeyword}`;
+
+                const res = await fetch(url, {
+                    headers: { 'Authorization': `Bearer ${localStorage.getItem('access_token')}` }
+                });
+                const data = await res.json();
+
+                if(data.success) {
+                    const items = data.data.items || [];
+                    renderTable(items);
+                    renderPagination(data.data.pagination);
+                } else {
+                    tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">${data.message || 'Error'}</td></tr>`;
+                }
+            } catch (e) {
+                // Mock 数据演示
+                tbody.innerHTML = '';
+                const mockItems = [
+                    { code: '1.01.01.001', name: 'Vacuum Breaker', spec: 'VD4/EP-24', unit: 'pcs', total: 150, shop: 'Primary' },
+                    { code: '1.01.01.002', name: 'SF6 Switch', spec: 'SF6-24kV', unit: 'pcs', total: 80, shop: 'Primary' },
+                    { code: '2.03.05.009', name: 'Copper Busbar', spec: 'TMY-10*100', unit: 'm', total: 5000, shop: 'Raw Material' },
+                ];
+                // 模拟过滤
+                const filtered = mockItems.filter(i => 
+                    (!currentCategoryCode || i.code.startsWith(currentCategoryCode)) &&
+                    (!currentKeyword || i.name.toLowerCase().includes(currentKeyword.toLowerCase()))
+                );
+                
+                if(filtered.length === 0) {
+                     tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">No materials found</td></tr>';
+                } else {
+                    filtered.forEach(item => {
+                        tbody.innerHTML += `
+                            <tr>
+                                <td class="font-monospace text-primary fw-bold">${item.code || item.material_code}</td>
+                                <td>${item.name}</td>
+                                <td class="text-muted small">${item.spec || item.specification || '-'}</td>
+                                <td>${item.unit}</td>
+                                <td class="text-end fw-bold fs-5 text-success">${item.total || item.total_quantity}</td>
+                                <td><span class="badge bg-light text-dark border">${item.shop || item.workshop_name || 'General'}</span></td>
+                            </tr>
+                        `;
+                    });
+                }
+                document.getElementById('pageInfo').innerText = `Showing Mock Data`;
+            }
+        }
+
+        function renderTable(items) {
+            const tbody = document.getElementById('materialTableBody');
+            tbody.innerHTML = '';
+            if(items.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">No materials found matching criteria.</td></tr>';
+                return;
+            }
+
+            items.forEach(item => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td class="font-monospace text-primary fw-bold">${item.material_code}</td>
+                        <td>${item.name}</td>
+                        <td class="text-muted small">${item.specification || '-'}</td>
+                        <td>${item.unit}</td>
+                        <td class="text-end fw-bold fs-5 text-success">${item.total_quantity}</td>
+                        <td><span class="badge bg-light text-dark border">${item.workshop_name || '-'}</span></td>
+                    </tr>
+                `;
+            });
+        }
+
+        function renderPagination(pagination) {
+            if(!pagination) return;
+            const pInfo = document.getElementById('pageInfo');
+            const ul = document.getElementById('pagination');
+            
+            pInfo.innerText = `Total: ${pagination.total} items | Page ${pagination.page} of ${pagination.total_pages}`;
+            
+            ul.innerHTML = '';
+            // 上一页
+            ul.innerHTML += `<li class="page-item ${!pagination.has_prev ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="changePage(${pagination.page - 1})">Prev</a></li>`;
+            
+            // 下一页
+            ul.innerHTML += `<li class="page-item ${!pagination.has_next ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="changePage(${pagination.page + 1})">Next</a></li>`;
+        }
+
+        function changePage(page) {
+            if(page < 1) return;
+            currentPage = page;
+            loadMaterialTable();
+        }
+    </script>
+</body>
+</html>
